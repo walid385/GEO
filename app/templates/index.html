@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GEO — Gitbook Export Orchestrator</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0;
+    }
+
+    .card {
+      background: #1a1d27;
+      border: 1px solid #2d3148;
+      border-radius: 12px;
+      padding: 2.5rem 3rem;
+      width: 100%;
+      max-width: 480px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin: 0 0 0.25rem;
+      color: #fff;
+    }
+
+    .subtitle {
+      font-size: 0.875rem;
+      color: #94a3b8;
+      margin: 0 0 2rem;
+    }
+
+    label {
+      display: block;
+      font-size: 0.875rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+      color: #cbd5e1;
+    }
+
+    textarea {
+      width: 100%;
+      background: #111827;
+      border: 1px solid #2d3148;
+      border-radius: 8px;
+      color: #e2e8f0;
+      font-family: monospace;
+      font-size: 0.875rem;
+      padding: 0.75rem 1rem;
+      resize: vertical;
+      min-height: 80px;
+      transition: border-color 0.2s;
+    }
+
+    textarea:focus {
+      outline: none;
+      border-color: #6366f1;
+    }
+
+    textarea::placeholder { color: #475569; }
+
+    .field + .field { margin-top: 1.25rem; }
+
+    .field-hint {
+      font-size: 0.775rem;
+      color: #64748b;
+      margin-top: 0.35rem;
+    }
+
+    button[type="submit"] {
+      width: 100%;
+      margin-top: 1.5rem;
+      padding: 0.75rem;
+      background: #4f46e5;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    button[type="submit"]:hover:not(:disabled) { background: #4338ca; }
+    button[type="submit"]:active:not(:disabled) { background: #3730a3; }
+    button[type="submit"]:disabled { background: #312e81; cursor: not-allowed; }
+
+    .progress {
+      display: none;
+      margin-top: 1.25rem;
+    }
+
+    .progress.visible { display: block; }
+
+    .progress-label {
+      font-size: 0.8rem;
+      color: #94a3b8;
+      margin-bottom: 0.4rem;
+    }
+
+    .progress-track {
+      background: #1e2030;
+      border-radius: 999px;
+      height: 6px;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: #6366f1;
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+
+    .progress-bar.indeterminate {
+      width: 40%;
+      animation: indeterminate 1.4s ease-in-out infinite;
+    }
+
+    @keyframes indeterminate {
+      0%   { transform: translateX(-150%); }
+      100% { transform: translateX(350%); }
+    }
+
+    .progress-pct {
+      font-size: 0.775rem;
+      color: #6366f1;
+      float: right;
+    }
+
+    .error {
+      margin-top: 1rem;
+      background: #3b1212;
+      border: 1px solid #7f1d1d;
+      color: #fca5a5;
+      border-radius: 6px;
+      padding: 0.75rem 1rem;
+      font-size: 0.875rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>GEO</h1>
+    <p class="subtitle">Gitbook Export Orchestrator — export spaces &amp; collections to Markdown</p>
+
+    <form method="POST" action="/fetch">
+      <div class="field">
+        <label for="spaces">Space IDs</label>
+        <textarea
+          id="spaces"
+          name="spaces"
+          placeholder="ABC123&#10;DEF456"
+          rows="3"
+        ></textarea>
+        <div class="field-hint">One Space ID per line.</div>
+      </div>
+
+      <div class="field">
+        <label for="collections">Collection IDs</label>
+        <textarea
+          id="collections"
+          name="collections"
+          placeholder="XYZ789"
+          rows="3"
+        ></textarea>
+        <div class="field-hint">One Collection ID per line. A Collection exports all its Spaces.</div>
+      </div>
+
+      <button type="submit" id="submit-btn">Export to Markdown ZIP</button>
+
+      <div class="progress" id="progress">
+        <div class="progress-label">
+          Exporting…
+          <span class="progress-pct" id="progress-pct"></span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-bar indeterminate" id="progress-bar"></div>
+        </div>
+      </div>
+    </form>
+
+    <div class="error" id="error-box" style="display:none"></div>
+
+    <script>
+      document.querySelector('form').addEventListener('submit', async function (e) {
+        e.preventDefault();
+
+        const btn     = document.getElementById('submit-btn');
+        const progress = document.getElementById('progress');
+        const bar     = document.getElementById('progress-bar');
+        const pct     = document.getElementById('progress-pct');
+        const errBox  = document.getElementById('error-box');
+
+        btn.disabled = true;
+        btn.textContent = 'Exporting…';
+        progress.classList.add('visible');
+        errBox.style.display = 'none';
+
+        // POST form data as-is
+        const res = await fetch('/fetch', { method: 'POST', body: new FormData(this) });
+        const { job_id, error } = await res.json();
+
+        if (error) {
+          errBox.textContent = error;
+          errBox.style.display = 'block';
+          btn.disabled = false;
+          btn.textContent = 'Export to Markdown ZIP';
+          progress.classList.remove('visible');
+          return;
+        }
+
+        // Stream progress via SSE
+        const es = new EventSource(`/stream/${job_id}`);
+        es.onmessage = function (ev) {
+          const data = JSON.parse(ev.data);
+
+          if (data.error) {
+            es.close();
+            errBox.textContent = data.error;
+            errBox.style.display = 'block';
+            btn.disabled = false;
+            btn.textContent = 'Export to Markdown ZIP';
+            progress.classList.remove('visible');
+            return;
+          }
+
+          // Switch from indeterminate to percentage once total is known
+          if (data.total > 0) {
+            bar.classList.remove('indeterminate');
+            bar.style.transform = '';
+            const p = Math.round((data.done / data.total) * 100);
+            bar.style.width = p + '%';
+            pct.textContent = p + '%';
+          }
+
+          if (data.ready) {
+            es.close();
+            pct.textContent = '100%';
+            bar.style.width = '100%';
+            // Trigger download
+            globalThis.location.href = `/download/${job_id}`;
+            setTimeout(() => {
+              btn.disabled = false;
+              btn.textContent = 'Export to Markdown ZIP';
+              progress.classList.remove('visible');
+              bar.classList.add('indeterminate');
+              bar.style.width = '';
+              pct.textContent = '';
+            }, 1200);
+          }
+        };
+      });
+    </script>
+
+    {% if error %}
+    <div class="error">{{ error }}</div>
+    {% endif %}
+  </div>
+</body>
+</html>
