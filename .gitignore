@@ -8,3 +8,5 @@ output/
 venv/
 dist/
 *.egg-info/
+.claude/
+.vscode/
