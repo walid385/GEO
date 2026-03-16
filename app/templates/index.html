@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GEO — Gitbook Export Orchestrator</title>
+  <title>Brain — Doc Fetcher</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
 
@@ -24,7 +24,7 @@
       border-radius: 12px;
       padding: 2.5rem 3rem;
       width: 100%;
-      max-width: 480px;
+      max-width: 540px;
       box-shadow: 0 8px 32px rgba(0,0,0,0.4);
     }
 
@@ -38,9 +38,38 @@
     .subtitle {
       font-size: 0.875rem;
       color: #94a3b8;
-      margin: 0 0 2rem;
+      margin: 0 0 1.5rem;
     }
 
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 0;
+      margin-bottom: 1.5rem;
+      border-bottom: 1px solid #2d3148;
+    }
+
+    .tab {
+      flex: 1;
+      padding: 0.625rem 0.5rem;
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: #64748b;
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: center;
+    }
+
+    .tab:hover { color: #94a3b8; }
+    .tab.active { color: #6366f1; border-bottom-color: #6366f1; }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Form elements */
     label {
       display: block;
       font-size: 0.875rem;
@@ -49,7 +78,7 @@
       color: #cbd5e1;
     }
 
-    textarea {
+    textarea, input[type="text"], input[type="password"], select {
       width: 100%;
       background: #111827;
       border: 1px solid #2d3148;
@@ -58,17 +87,22 @@
       font-family: monospace;
       font-size: 0.875rem;
       padding: 0.75rem 1rem;
-      resize: vertical;
-      min-height: 80px;
       transition: border-color 0.2s;
     }
 
-    textarea:focus {
+    select { font-family: system-ui, -apple-system, sans-serif; cursor: pointer; }
+
+    textarea {
+      resize: vertical;
+      min-height: 80px;
+    }
+
+    textarea:focus, input:focus, select:focus {
       outline: none;
       border-color: #6366f1;
     }
 
-    textarea::placeholder { color: #475569; }
+    textarea::placeholder, input::placeholder { color: #475569; }
 
     .field + .field { margin-top: 1.25rem; }
 
@@ -78,6 +112,61 @@
       margin-top: 0.35rem;
     }
 
+    .field-row {
+      display: flex;
+      gap: 0.75rem;
+    }
+
+    .field-row .field { flex: 1; margin-top: 0; }
+    .field-row + .field { margin-top: 1.25rem; }
+    .field + .field-row { margin-top: 1.25rem; }
+
+    /* Checkbox */
+    .checkbox-field {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 1rem;
+    }
+
+    .checkbox-field input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: #6366f1;
+      cursor: pointer;
+    }
+
+    .checkbox-field label {
+      margin-bottom: 0;
+      cursor: pointer;
+      font-weight: 500;
+      font-size: 0.85rem;
+    }
+
+    /* File input */
+    input[type="file"] {
+      width: 100%;
+      background: #111827;
+      border: 1px solid #2d3148;
+      border-radius: 8px;
+      color: #e2e8f0;
+      font-size: 0.875rem;
+      padding: 0.6rem 1rem;
+      cursor: pointer;
+    }
+
+    input[type="file"]::file-selector-button {
+      background: #2d3148;
+      border: none;
+      border-radius: 4px;
+      color: #e2e8f0;
+      padding: 0.35rem 0.75rem;
+      margin-right: 0.75rem;
+      cursor: pointer;
+      font-size: 0.8rem;
+    }
+
+    /* Buttons */
     button[type="submit"] {
       width: 100%;
       margin-top: 1.5rem;
@@ -96,6 +185,7 @@
     button[type="submit"]:active:not(:disabled) { background: #3730a3; }
     button[type="submit"]:disabled { background: #312e81; cursor: not-allowed; }
 
+    /* Progress */
     .progress {
       display: none;
       margin-top: 1.25rem;
@@ -140,6 +230,7 @@
       float: right;
     }
 
+    /* Messages */
     .error {
       margin-top: 1rem;
       background: #3b1212;
@@ -149,125 +240,276 @@
       padding: 0.75rem 1rem;
       font-size: 0.875rem;
     }
+
+    .success {
+      margin-top: 1rem;
+      background: #052e16;
+      border: 1px solid #166534;
+      color: #86efac;
+      border-radius: 6px;
+      padding: 0.75rem 1rem;
+      font-size: 0.875rem;
+    }
   </style>
 </head>
 <body>
   <div class="card">
-    <h1>GEO</h1>
-    <p class="subtitle">Gitbook Export Orchestrator — export spaces &amp; collections to Markdown</p>
+    <h1>Brain — Doc Fetcher</h1>
+    <p class="subtitle">Fetch docs from GitBook, web pages, or import ZIP exports into your knowledge vault</p>
 
-    <form method="POST" action="/fetch">
-      <div class="field">
-        <label for="spaces">Space IDs</label>
-        <textarea
-          id="spaces"
-          name="spaces"
-          placeholder="ABC123&#10;DEF456"
-          rows="3"
-        ></textarea>
-        <div class="field-hint">One Space ID per line.</div>
-      </div>
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab active" data-tab="gitbook">GitBook</button>
+      <button class="tab" data-tab="web">Web URLs</button>
+      <button class="tab" data-tab="import">ZIP Import</button>
+    </div>
 
-      <div class="field">
-        <label for="collections">Collection IDs</label>
-        <textarea
-          id="collections"
-          name="collections"
-          placeholder="XYZ789"
-          rows="3"
-        ></textarea>
-        <div class="field-hint">One Collection ID per line. A Collection exports all its Spaces.</div>
-      </div>
-
-      <button type="submit" id="submit-btn">Export to Markdown ZIP</button>
-
-      <div class="progress" id="progress">
-        <div class="progress-label">
-          Exporting…
-          <span class="progress-pct" id="progress-pct"></span>
+    <!-- Tab 1: GitBook -->
+    <div class="tab-panel active" id="tab-gitbook">
+      <form id="form-gitbook">
+        <div class="field">
+          <label for="spaces">Space IDs</label>
+          <textarea id="spaces" name="spaces" placeholder="ABC123&#10;DEF456" rows="3"></textarea>
+          <div class="field-hint">One Space ID per line.</div>
         </div>
-        <div class="progress-track">
-          <div class="progress-bar indeterminate" id="progress-bar"></div>
+
+        <div class="field">
+          <label for="collections">Collection IDs</label>
+          <textarea id="collections" name="collections" placeholder="XYZ789" rows="3"></textarea>
+          <div class="field-hint">One Collection ID per line. A Collection exports all its Spaces.</div>
         </div>
+
+        <div class="checkbox-field">
+          <input type="checkbox" id="save_to_vault" name="save_to_vault" checked />
+          <label for="save_to_vault">Save to knowledge vault (uncheck for ZIP download)</label>
+        </div>
+
+        <button type="submit">Fetch GitBook</button>
+      </form>
+    </div>
+
+    <!-- Tab 2: Web URLs -->
+    <div class="tab-panel" id="tab-web">
+      <form id="form-web">
+        <div class="field">
+          <label for="source_name">Auth Source</label>
+          <select id="source_name" name="source_name">
+            {% for source in web_sources %}
+            <option value="{{ source.name }}">{{ source.name }} ({{ source.base_url }})</option>
+            {% endfor %}
+            {% if not web_sources %}
+            <option value="" disabled>No web sources configured</option>
+            {% endif %}
+          </select>
+          <div class="field-hint">Authentication config from sources.json</div>
+        </div>
+
+        <div class="field">
+          <label for="urls">URLs</label>
+          <textarea id="urls" name="urls" placeholder="https://docs.example.com/page-1&#10;https://docs.example.com/page-2" rows="5"></textarea>
+          <div class="field-hint">One URL per line. Each URL will be fetched individually.</div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="username">Username</label>
+            <input type="text" id="username" name="username" placeholder="From .env if empty" />
+          </div>
+          <div class="field">
+            <label for="password">Password</label>
+            <input type="password" id="password" name="password" placeholder="From .env if empty" />
+          </div>
+        </div>
+        <div class="field-hint">Leave empty to use credentials from .env file.</div>
+
+        <button type="submit">Fetch Pages</button>
+      </form>
+    </div>
+
+    <!-- Tab 3: ZIP Import -->
+    <div class="tab-panel" id="tab-import">
+      <form id="form-import" enctype="multipart/form-data">
+        <div class="field">
+          <label for="import_name">Name</label>
+          <input type="text" id="import_name" name="import_name" placeholder="evento" />
+          <div class="field-hint">Target folder under knowledge/ (e.g. "evento", "api-docs")</div>
+        </div>
+
+        <div class="field">
+          <label for="zip_file">ZIP File</label>
+          <input type="file" id="zip_file" name="zip_file" accept=".zip" />
+          <div class="field-hint">GitBook export or any ZIP with Markdown files.</div>
+        </div>
+
+        <button type="submit">Import</button>
+      </form>
+    </div>
+
+    <!-- Shared progress -->
+    <div class="progress" id="progress">
+      <div class="progress-label">
+        Working…
+        <span class="progress-pct" id="progress-pct"></span>
       </div>
-    </form>
+      <div class="progress-track">
+        <div class="progress-bar indeterminate" id="progress-bar"></div>
+      </div>
+    </div>
 
     <div class="error" id="error-box" style="display:none"></div>
-
-    <script>
-      document.querySelector('form').addEventListener('submit', async function (e) {
-        e.preventDefault();
-
-        const btn     = document.getElementById('submit-btn');
-        const progress = document.getElementById('progress');
-        const bar     = document.getElementById('progress-bar');
-        const pct     = document.getElementById('progress-pct');
-        const errBox  = document.getElementById('error-box');
-
-        btn.disabled = true;
-        btn.textContent = 'Exporting…';
-        progress.classList.add('visible');
-        errBox.style.display = 'none';
-
-        // POST form data as-is
-        const res = await fetch('/fetch', { method: 'POST', body: new FormData(this) });
-        const { job_id, error } = await res.json();
-
-        if (error) {
-          errBox.textContent = error;
-          errBox.style.display = 'block';
-          btn.disabled = false;
-          btn.textContent = 'Export to Markdown ZIP';
-          progress.classList.remove('visible');
-          return;
-        }
-
-        // Stream progress via SSE
-        const es = new EventSource(`/stream/${job_id}`);
-        es.onmessage = function (ev) {
-          const data = JSON.parse(ev.data);
-
-          if (data.error) {
-            es.close();
-            errBox.textContent = data.error;
-            errBox.style.display = 'block';
-            btn.disabled = false;
-            btn.textContent = 'Export to Markdown ZIP';
-            progress.classList.remove('visible');
-            return;
-          }
-
-          // Switch from indeterminate to percentage once total is known
-          if (data.total > 0) {
-            bar.classList.remove('indeterminate');
-            bar.style.transform = '';
-            const p = Math.round((data.done / data.total) * 100);
-            bar.style.width = p + '%';
-            pct.textContent = p + '%';
-          }
-
-          if (data.ready) {
-            es.close();
-            pct.textContent = '100%';
-            bar.style.width = '100%';
-            // Trigger download
-            globalThis.location.href = `/download/${job_id}`;
-            setTimeout(() => {
-              btn.disabled = false;
-              btn.textContent = 'Export to Markdown ZIP';
-              progress.classList.remove('visible');
-              bar.classList.add('indeterminate');
-              bar.style.width = '';
-              pct.textContent = '';
-            }, 1200);
-          }
-        };
-      });
-    </script>
+    <div class="success" id="success-box" style="display:none"></div>
 
     {% if error %}
     <div class="error">{{ error }}</div>
     {% endif %}
   </div>
+
+  <script>
+    // Tab switching
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+        // Clear messages on tab switch
+        document.getElementById('error-box').style.display = 'none';
+        document.getElementById('success-box').style.display = 'none';
+      });
+    });
+
+    // Shared UI elements
+    const progress = document.getElementById('progress');
+    const bar = document.getElementById('progress-bar');
+    const pct = document.getElementById('progress-pct');
+    const errBox = document.getElementById('error-box');
+    const successBox = document.getElementById('success-box');
+
+    function resetUI() {
+      errBox.style.display = 'none';
+      successBox.style.display = 'none';
+      progress.classList.add('visible');
+      bar.classList.add('indeterminate');
+      bar.style.width = '';
+      pct.textContent = '';
+    }
+
+    function showSuccess(msg) {
+      successBox.textContent = msg;
+      successBox.style.display = 'block';
+      progress.classList.remove('visible');
+    }
+
+    function showError(msg) {
+      errBox.textContent = msg;
+      errBox.style.display = 'block';
+      progress.classList.remove('visible');
+    }
+
+    function enableButton(btn, text) {
+      btn.disabled = false;
+      btn.textContent = text;
+    }
+
+    function streamProgress(jobId, btn, btnText) {
+      const es = new EventSource('/stream/' + jobId);
+      es.onmessage = function (ev) {
+        const data = JSON.parse(ev.data);
+
+        if (data.error) {
+          es.close();
+          showError(data.error);
+          enableButton(btn, btnText);
+          return;
+        }
+
+        if (data.total > 0) {
+          bar.classList.remove('indeterminate');
+          bar.style.transform = '';
+          const p = Math.round((data.done / data.total) * 100);
+          bar.style.width = p + '%';
+          pct.textContent = p + '%';
+        }
+
+        if (data.ready) {
+          es.close();
+          pct.textContent = '100%';
+          bar.style.width = '100%';
+
+          if (data.mode === 'zip') {
+            globalThis.location.href = '/download/' + jobId;
+            setTimeout(() => {
+              showSuccess('ZIP downloaded.');
+              enableButton(btn, btnText);
+            }, 1200);
+          } else {
+            const count = data.saved_count || 0;
+            showSuccess(count + ' pages saved to knowledge/');
+            enableButton(btn, btnText);
+          }
+        }
+      };
+    }
+
+    // GitBook form
+    document.getElementById('form-gitbook').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const btn = this.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      btn.textContent = 'Fetching…';
+      resetUI();
+
+      const res = await fetch('/fetch', { method: 'POST', body: new FormData(this) });
+      const json = await res.json();
+
+      if (json.error) {
+        showError(json.error);
+        enableButton(btn, 'Fetch GitBook');
+        return;
+      }
+
+      streamProgress(json.job_id, btn, 'Fetch GitBook');
+    });
+
+    // Web URLs form
+    document.getElementById('form-web').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const btn = this.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      btn.textContent = 'Fetching…';
+      resetUI();
+
+      const res = await fetch('/fetch-web', { method: 'POST', body: new FormData(this) });
+      const json = await res.json();
+
+      if (json.error) {
+        showError(json.error);
+        enableButton(btn, 'Fetch Pages');
+        return;
+      }
+
+      streamProgress(json.job_id, btn, 'Fetch Pages');
+    });
+
+    // ZIP Import form
+    document.getElementById('form-import').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const btn = this.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      btn.textContent = 'Importing…';
+      resetUI();
+
+      const res = await fetch('/import-zip', { method: 'POST', body: new FormData(this) });
+      const json = await res.json();
+
+      if (json.error) {
+        showError(json.error);
+        enableButton(btn, 'Import');
+        return;
+      }
+
+      streamProgress(json.job_id, btn, 'Import');
+    });
+  </script>
 </body>
 </html>
